@@ -1,0 +1,43 @@
+#!/bin/sh
+# Switch only the monitor on tty1. Leave console-stats.service untouched.
+set -eu
+PATH=/usr/bin:/usr/sbin
+export PATH
+link=/etc/systemd/system/console-stats.service.d/50-focus.conf
+source_file=/usr/local/lib/unit-screen-focus/focus.conf
+old=classic
+if [ -L "$link" ] || [ -e "$link" ]; then
+    [ "$(readlink "$link")" = "$source_file" ] || { echo "Unexpected override: $link" >&2; exit 1; }
+    old=focus
+fi
+case "${1:-}" in
+    status|'') echo "$old"; exit 0 ;;
+    focus|classic) ;;
+    *) echo 'Usage: unit-screen-style [status|classic|focus]' >&2; exit 2 ;;
+esac
+[ "$(id -u)" = 0 ] || { echo 'Run with sudo' >&2; exit 1; }
+select_style() {
+    if [ "$1" = focus ]; then
+        [ -L "$link" ] || ln -s "$source_file" "$link" || return 1
+    elif [ -L "$link" ]; then
+        unlink "$link" || return 1
+    fi
+    systemctl daemon-reload && systemctl restart console-stats.service
+}
+verify_style() {
+    sleep 3
+    systemctl is-active --quiet console-stats.service || return 1
+    pid=$(systemctl show console-stats.service -p MainPID --value) || return 1
+    case "$1" in
+      focus) script=/usr/local/lib/unit-screen-focus/focus.py ;;
+      classic) script=/usr/local/lib/unit-screen.py ;;
+    esac
+    grep -Fzqx "$script" /proc/"$pid"/cmdline
+}
+if select_style "$1" && verify_style "$1"; then
+    echo "$1"
+else
+    echo "Switch failed, restoring $old" >&2
+    select_style "$old"
+    exit 1
+fi

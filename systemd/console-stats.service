@@ -1,0 +1,39 @@
+[Unit]
+Description=UNIT-S read-only status display on tty1
+After=console-setup.service getty@tty1.service
+Conflicts=getty@tty1.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=unit-screen
+Group=unit-screen
+RemoveIPC=yes
+Environment=TERM=linux LANG=C.UTF-8 TZ=Asia/Novosibirsk
+StandardInput=null
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=no
+ExecStartPre=-+/usr/bin/setfont -C /dev/tty1 /usr/share/consolefonts/CyrSlav-Terminus20x10.psf.gz
+ExecStartPre=-+/usr/bin/setterm --blank 0 --powerdown 0
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/unit-screen.py
+ExecStopPost=-+/usr/bin/printf "\\033[0m\\033]R\\033[?7h\\033[?25h\\033[2J\\033[H"
+ExecStopPost=-+/usr/bin/setfont -C /dev/tty1 /usr/share/consolefonts/Lat15-Fixed16.psf.gz
+ExecStopPost=-+/usr/bin/stty -F /dev/tty1 sane
+Restart=always
+RestartSec=3s
+TimeoutStopSec=6s
+WatchdogSec=30s
+WatchdogSignal=SIGTERM
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
